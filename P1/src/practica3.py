@@ -10,7 +10,12 @@ from modelo_ml import (
     mostrar_runs_mlflow,
     guardar_features,
     recuperar_features,
-    comparar_experimentos
+    comparar_experimentos,
+    crear_variables_derivadas,
+    calcular_matriz_correlacion,
+    calcular_correlacion_diaria,
+    agrupar_por_sector_mes,
+    calcular_correlacion_mensual
 )
 
 
@@ -119,6 +124,44 @@ utiliza 6 clusters, mientras que para Santander utiliza 5.
 Así podemos analizar el mismo algoritmo sobre datos diferentes sin mezclar sus
 parámetros, métricas y ejecuciones
 """
+
+
+"""Ejercicio 6: Matriz de correlación de Pearson"""
+df_gold = spark.read.format("delta").load(str(GOLD_IBEX_SENTIMIENTO))
+
+df_derivadas = crear_variables_derivadas(df_gold)
+columnas, matriz = calcular_matriz_correlacion(df_derivadas)
+
+print("EJ6 - Variables analizadas:", columnas)
+print("EJ6 - Matriz de correlación:")
+print(matriz.round(4))
+
+
+
+"""Ejercicio 7: Correlación diaria entre Sentimiento y Return"""
+correlacion_diaria = calcular_correlacion_diaria(df_derivadas)
+print(f"EJ7 - Correlación diaria: {correlacion_diaria:.6f}")
+
+
+
+"""Ejercicio 8: Correlación mensual por sector"""
+df_mensual = agrupar_por_sector_mes(df_derivadas)
+
+print("EJ8 - Datos agrupados por sector y mes:")
+df_mensual.orderBy("Sector", "Mes").show(20, truncate=False)
+
+print("EJ8 - Número de grupos:", df_mensual.count())
+
+correlacion_mensual = calcular_correlacion_mensual(df_mensual)
+print(f"EJ8 - Correlación diaria: {correlacion_diaria:.6f}")
+print(f"EJ8 - Correlación mensual: {correlacion_mensual:.6f}")
+
+if abs(correlacion_mensual) > abs(correlacion_diaria):
+    print("EJ8 - La correlación mensual es más fuerte")
+elif abs(correlacion_mensual) < abs(correlacion_diaria):
+    print("EJ8 - La correlación diaria es más fuerte")
+else:
+    print("EJ8 - Ambas correlaciones tienen la misma intensidad")
 
 
 

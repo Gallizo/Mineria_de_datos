@@ -8,6 +8,7 @@ import numpy as np
 from hyperopt import fmin, hp, tpe, STATUS_OK
 from pyspark.sql import functions as F
 from delta.tables import DeltaTable
+from pyspark.ml.stat import Correlation
 
 
 """ej1"""
@@ -108,7 +109,6 @@ def recuperar_features(spark, ruta, version):
 
 
 
-
 """ej5"""
 def comparar_experimentos():
     print("EJ5 - Experimentos disponibles:")
@@ -133,4 +133,46 @@ def comparar_experimentos():
         print("Mejor Run ID:", mejor["run_id"])
         print("Clusters:", mejor.get("params.k", "N/D"))
         print(f"{metrica}: {mejor[metrica]:.4f}")
+
+
+
+"""Ejercicio 6"""
+def crear_variables_derivadas(df):
+    return (
+        df.filter((F.col("Open") != 0) & (F.col("Low") != 0))
+        .withColumn("Return", (F.col("Close") - F.col("Open")) / F.col("Open"))
+        .withColumn("RangeLow", (F.col("High") - F.col("Low")) / F.col("Low"))
+        .withColumn("RangeOpen", (F.col("High") - F.col("Low")) / F.col("Open")))
+
+
+def calcular_matriz_correlacion(df):
+    columnas = ["Open", "High", "Low", "Close", "Volume", "Return", "RangeLow", "RangeOpen", "Sentimiento"]
+    datos = df.select(*columnas).dropna()
+    assembler = VectorAssembler(inputCols=columnas, outputCol="features")
+    datos_vector = assembler.transform(datos)
+    matriz = Correlation.corr(datos_vector, "features", "pearson").head()[0]
+    return columnas, matriz.toArray()
+
+
+
+"""Ejercicio 7"""
+def calcular_correlacion_diaria(df):
+    datos = df.select("Sentimiento", "Return").dropna()
+    correlacion = datos.stat.corr("Sentimiento", "Return")
+    return correlacion
+
+
+
+"""Ejercicio 8"""
+
+def agrupar_por_sector_mes(df):
+    datos = df.select("Sector", "Fecha", "Return", "Sentimiento").dropna()
+    datos = datos.withColumn("Mes", F.date_format(F.col("Fecha"), "yyyy-MM"))
+    datos_mensuales = datos.groupBy("Sector", "Mes").agg(F.avg("Return").alias("RetMedioMes"), F.avg("Sentimiento").alias("SentMedioMes"))
+    return datos_mensuales
+
+
+def calcular_correlacion_mensual(df):
+    return df.stat.corr("SentMedioMes", "RetMedioMes")
+
 
